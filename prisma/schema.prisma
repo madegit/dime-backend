@@ -1,0 +1,125 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 String    @id @default(cuid())
+  email              String    @unique
+  passwordHash       String
+  fullName           String
+  username           String    @unique // Dime Tag (e.g., @grace)
+  isVerified         Boolean   @default(false)
+  twoFaSecret        String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  sessions           Session[]
+  devices            Device[]
+  accounts           Account[]
+  notificationTokens NotificationToken[]
+  schedules          Schedule[]
+  locks              Lock[]
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  refreshToken String   @unique
+  createdAt    DateTime @default(now())
+  expiresAt    DateTime
+}
+
+model Device {
+  id       String   @id @default(cuid())
+  userId   String
+  user     User     @relation(fields: [userId], references: [id])
+  label    String
+  lastSeen DateTime @default(now())
+}
+
+model Account {
+  id        String      @id @default(cuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id])
+  type      AccountType
+  currency  String      // NGN
+  createdAt DateTime    @default(now())
+  entries   Entry[]
+}
+
+enum AccountType {
+  MAIN
+  RESERVED // reserved funds for schedules/locks
+}
+
+model Transaction {
+  id          String   @id @default(cuid())
+  externalId  String?  @unique // idempotency or provider reference
+  createdAt   DateTime @default(now())
+  description String?
+  entries     Entry[]
+}
+
+model Entry {
+  id            String      @id @default(cuid())
+  transactionId String
+  transaction   Transaction @relation(fields: [transactionId], references: [id])
+  accountId     String
+  account       Account     @relation(fields: [accountId], references: [id])
+  amountMinor   BigInt      // positive or negative in minor units
+  createdAt     DateTime    @default(now())
+}
+
+model Schedule {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  beneficiary  String   // @tag or bank account id
+  amountMinor  BigInt
+  currency     String
+  rule         String   // cron or preset identifier
+  isActive     Boolean  @default(true)
+  reserveFunds Boolean  @default(true)
+  nextRunAt    DateTime
+  lastRunAt    DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Lock {
+  id                   String   @id @default(cuid())
+  userId               String
+  user                 User     @relation(fields: [userId], references: [id])
+  amountMinor          BigInt
+  currency             String
+  reason               String?
+  unlockAt             DateTime
+  isEmergencyUnlocked  Boolean  @default(false)
+  createdAt            DateTime @default(now())
+}
+
+model NotificationToken {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  provider  String   // expo
+  token     String   @unique
+  createdAt DateTime @default(now())
+}
+
+model WebhookEvent {
+  id          String   @id @default(cuid())
+  provider    String
+  eventType   String
+  rawBody     Json
+  signature   String?
+  receivedAt  DateTime @default(now())
+  processedAt DateTime?
+  status      String   // processed/failed/ignored
+  uniqueKey   String?  @unique
+}

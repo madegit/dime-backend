@@ -1,0 +1,17 @@
+[build]
+builder = "nixpacks"
+
+[deploy]
+startCommand = "npm run start:api"
+healthcheckPath = "/health"
+healthcheckTimeout = 300
+restartPolicyType = "on_failure"
+
+[[services]]
+name = "api"
+sourceDir = "apps/api"
+
+[[services]]
+name = "worker"
+sourceDir = "apps/worker"
+startCommand = "npm run start:worker" 
